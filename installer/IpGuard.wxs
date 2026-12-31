@@ -1,7 +1,9 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="IpGuard" Manufacturer="Kontopoulos Consulting"
-           Version="0.2.1" UpgradeCode="8F4B2C1E-7A3D-4E5F-9B6A-1C2D3E4F5A6B"
+           Version="0.2.2" UpgradeCode="8F4B2C1E-7A3D-4E5F-9B6A-1C2D3E4F5A6B"
            Scope="perMachine">
+    <Icon Id="IpGuardIcon" SourceFile="../assets/ipguard.ico" />
+    <Property Id="ARPPRODUCTICON" Value="IpGuardIcon" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of IpGuard is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -11,7 +13,7 @@
       <Component Id="DesktopShortcut" Guid="3D5E7F90-1B2C-4D6E-8F0A-9B1C2D3E4F50">
         <Shortcut Id="IpGuardShortcut" Name="IpGuard" Description="IP Guard"
                   Target="[INSTALLFOLDER]IpGuard.Client.exe"
-                  WorkingDirectory="INSTALLFOLDER" />
+                  WorkingDirectory="INSTALLFOLDER" Icon="IpGuardIcon" />
         <RegistryValue Root="HKCU" Key="Software\IpGuard" Name="installed"
                        Type="integer" Value="1" KeyPath="yes" />
       </Component>
@@ -30,10 +32,21 @@
                         Start="install" Stop="both" Remove="uninstall" Wait="yes" />
       </Component>
     </ComponentGroup>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ProgramMenuDir" Name="IpGuard">
+        <Component Id="StartMenuShortcuts" Guid="61EE7C1F-31B5-4B50-9F96-8FEA4D1BCFDF">
+          <Shortcut Id="StartMenuClientShortcut" Name="IpGuard" Description="IpGuard client" Target="[INSTALLFOLDER]IpGuard.Client.exe" WorkingDirectory="INSTALLFOLDER" Icon="IpGuardIcon" />
+          <Shortcut Id="StartMenuUninstallShortcut" Name="Uninstall IpGuard" Description="Uninstall IpGuard" Target="[System64Folder]msiexec.exe" Arguments="/x [ProductCode]" WorkingDirectory="INSTALLFOLDER" />
+          <RegistryValue Root="HKCU" Key="Software\IpGuard" Name="startMenu" Type="integer" Value="1" KeyPath="yes" />
+          <RemoveFolder Id="RemoveProgramMenuDir" Directory="ProgramMenuDir" On="uninstall" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
     <Feature Id="Main" Title="IpGuard" Level="1">
       <ComponentGroupRef Id="PublishFiles" />
       <ComponentGroupRef Id="ServiceComponent" />
       <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="StartMenuShortcuts" />
     </Feature>
     <CustomAction Id="KillClient" Directory="INSTALLFOLDER"
                   ExeCommand="taskkill /IM IpGuard.Client.exe /F"

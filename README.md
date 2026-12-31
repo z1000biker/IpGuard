@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/ipguard-logo.png" alt="IpGuard logo" width="96"></p>
+
 # IpGuard
 
 Τοπική προστασία με λίστες αποκλεισμού IP για τα Windows 11. Μια υπηρεσία των Windows κατεβάζει γνωστές λίστες αποκλεισμού και κόβει την **εισερχόμενη και εξερχόμενη** κίνηση προς και από τα καταγεγραμμένα εύρη μέσω κανόνων του Windows Firewall. Το δίγλωσσο πρόγραμμα στα Ελληνικά και στα Αγγλικά δείχνει μια βαθμολογία προστασίας, την κατάσταση κάθε λίστας και τους πρόσφατους αποκλεισμούς.
@@ -57,6 +59,13 @@
 Ο αποκλεισμός με βάση τη διεύθυνση IP είναι απόλυτος καθώς ό,τι βρίσκεται σε αυτή τη διεύθυνση γίνεται απρόσιτο. Έχει νόημα μόνο όταν είναι σχεδόν βέβαιο ότι η καταγραφή αφορά κακόβουλη χρήση και όταν κανένας νόμιμος ιστότοπος δεν χρησιμοποιεί την ίδια διεύθυνση. Για τον ελληνικό κατάλογο, ο αποκλεισμός ανά τομέα μέσω του αρχείου hosts αφορά μόνο τους καταγεγραμμένους ιστοτόπους χωρίς να επηρεάζει οτιδήποτε άλλο χρησιμοποιεί τις ίδιες διευθύνσεις.
 
 ## Εγκατάσταση
+Η προεπιλεγμένη θέση εγκατάστασης είναι το `C:\Program Files\IpGuard`.
+
+- Στο μενού Έναρξη δημιουργείται η ομάδα προγραμμάτων **IpGuard**.
+- Η ομάδα περιέχει συντόμευση για την εφαρμογή IpGuard.
+- Η ομάδα περιέχει συντόμευση για την απεγκατάσταση του IpGuard.
+- Δημιουργείται επίσης συντόμευση στην επιφάνεια εργασίας.
+
 
 Κατεβάστε το πρόγραμμα εγκατάστασης από τη σελίδα των [εκδόσεων](../../releases) και εκτελέστε το. Θα σας ζητηθούν δικαιώματα διαχειριστή καθώς το IpGuard εγκαθιστά μια υπηρεσία των Windows και κανόνες τείχους προστασίας. Κατά την απεγκατάσταση, η υπηρεσία και όλοι οι κανόνες του IpGuard αφαιρούνται.
 
@@ -192,6 +201,13 @@ through the hosts file targets exactly the listed websites without touching
 anything else that shares their addresses.
 
 ## Install
+The default installation location is `C:\Program Files\IpGuard`.
+
+- The installer creates an **IpGuard** program group in the Start Menu.
+- The group contains a shortcut to the IpGuard client.
+- The group contains an uninstall shortcut.
+- A desktop shortcut is also created.
+
 
 Download the installer from [releases](../../releases) and run it. Administrator
 elevation is required: IpGuard installs a Windows service and firewall

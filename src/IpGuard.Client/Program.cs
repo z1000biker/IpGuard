@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
@@ -31,7 +32,7 @@ internal sealed class MainForm : Form
     private readonly ListView _feeds = new() { View = View.Details, FullRowSelect = true, Height = 110, Width = 700 };
     private readonly ListView _recent = new() { View = View.Details, FullRowSelect = true, Height = 150, Width = 700 };
     private readonly TextBox _ipBox = new() { Width = 180 };
-    private readonly Label _ipResult = new() { AutoSize = false, Width = 300, Height = 40 };
+    private readonly Label _ipResult = new() { AutoSize = false, Width = 700, Height = 40 };
     private readonly Button _refresh = new() { AutoSize = true };
     private readonly Button _pause = new() { AutoSize = true };
     private readonly Button _modeBtn = new() { AutoSize = true };
@@ -70,8 +71,7 @@ internal sealed class MainForm : Form
         ["out"] = ("εξερχόμενη", "outbound"),
         ["service_offline"] = ("Η υπηρεσία IpGuard δεν απαντά. Ξεκίνα την υπηρεσία ή τρέξε τον client ως διαχειριστής για αλλαγές.",
                                "The IpGuard service is not responding. Start the service; run the client as administrator to make changes."),
-        ["admin_required"] = ("Χρειάζεται εκτέλεση ως διαχειριστής για αυτή την αλλαγή.",
-                              "Run the client as administrator to make this change."),
+        ["admin_required"] = ("Χρειάζεται εκτέλεση ως διαχειριστής για αυτή την ενέργεια. Κλείστε το IpGuard και ανοίξτε το ξανά με δεξί κλικ και επιλογή «Εκτέλεση ως διαχειριστής».", "Administrator rights are required for this action. Close IpGuard and reopen it by right-clicking it and choosing Run as administrator."),
         ["clean"] = ("Δεν βρίσκεται σε καμία λίστα.", "Not on any list."),
         ["allowlisted"] = ("Βρίσκεται στη λίστα εξαιρέσεων.", "It is on the allowlist."),
         ["listed"] = ("Βρίσκεται στις πηγές", "Listed by"),
@@ -97,8 +97,11 @@ internal sealed class MainForm : Form
     public MainForm()
     {
         Text = "IpGuard";
-        Width = 760;
-        Height = 640;
+        var logoBox = new PictureBox { Width = 36, Height = 36, SizeMode = PictureBoxSizeMode.Zoom };
+        try { var asm = Assembly.GetExecutingAssembly(); using var iconStream = asm.GetManifestResourceStream("IpGuard.Client.ipguard.ico"); if (iconStream != null) Icon = new Icon(iconStream); using var logoStream = asm.GetManifestResourceStream("IpGuard.Client.ipguard.png"); if (logoStream != null) logoBox.Image = new Bitmap(logoStream); } catch { }
+        Width = 800;
+        Height = 720;
+        MinimumSize = new Size(760, 640);
         StartPosition = FormStartPosition.CenterScreen;
 
         var layout = new FlowLayoutPanel
@@ -110,17 +113,17 @@ internal sealed class MainForm : Form
             Padding = new Padding(14)
         };
         var top = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        top.Controls.AddRange(new Control[] { _title, _rating });
+        top.Controls.AddRange(new Control[] { _title, _rating }); top.Controls.Add(logoBox); top.Controls.SetChildIndex(logoBox, 0);
         var buttons = new FlowLayoutPanel { AutoSize = true };
         buttons.Controls.AddRange(new Control[]
             { _refresh, _pause, _modeBtn, _langBtn });
         var checkRow = new FlowLayoutPanel { AutoSize = true };
         checkRow.Controls.AddRange(new Control[]
-            { _ipBox, _checkBtn, _allowBtn, _ipResult });
+            { _ipBox, _checkBtn, _allowBtn });
         layout.Controls.AddRange(new Control[]
         {
             top, _mode, _stats, _components, _reasons, buttons,
-            _feeds, _recent, checkRow, _author
+            _feeds, _recent, checkRow, _ipResult, _author
         });
         Controls.Add(layout);
 
