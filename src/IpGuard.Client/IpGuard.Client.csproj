@@ -8,5 +8,10 @@
     <Nullable>enable</Nullable>
     <AssemblyName>IpGuard.Client</AssemblyName>
     <RootNamespace>IpGuard.Client</RootNamespace>
+    <Company>Kontopoulos Consulting</Company>
+    <Authors>Nikiforos Kontopoulos</Authors>
+    <Product>IpGuard</Product>
+    <Description>Local IP blocklist guard for Windows 11 by Nikiforos Kontopoulos, Kontopoulos Consulting (https://kontopoulos.tech)</Description>
+    <Copyright>Copyright (c) Nikiforos Kontopoulos, Kontopoulos Consulting</Copyright>
   </PropertyGroup>
 </Project>
