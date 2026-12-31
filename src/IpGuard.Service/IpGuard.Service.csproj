@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -7,8 +8,15 @@
     <Nullable>enable</Nullable>
     <AssemblyName>IpGuard.Service</AssemblyName>
     <RootNamespace>IpGuard.Service</RootNamespace>
+    <Company>Kontopoulos Consulting</Company>
+    <Authors>Nikiforos Kontopoulos</Authors>
+    <Product>IpGuard</Product>
+    <Description>Local IP blocklist guard for Windows 11 by Nikiforos Kontopoulos, Kontopoulos Consulting (https://kontopoulos.tech)</Description>
+    <Copyright>Copyright (c) Nikiforos Kontopoulos, Kontopoulos Consulting</Copyright>
   </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
   </ItemGroup>
+
 </Project>
