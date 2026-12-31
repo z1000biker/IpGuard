@@ -37,7 +37,7 @@ internal sealed class MainForm : Form
     private readonly Button _modeBtn = new() { AutoSize = true };
     private readonly Button _langBtn = new() { Text = "EN / ΕΛ", AutoSize = true };
     private readonly Button _checkBtn = new() { AutoSize = true };
-    private readonly Button _allowBtn = new() { AutoSize = true };
+    private readonly Button _allowBtn = new() { AutoSize = true }; private readonly Label _author = new() { Text = "Nikiforos Kontopoulos, Kontopoulos Consulting, kontopoulos.tech", Font = new Font("Segoe UI", 8), ForeColor = Color.Gray, AutoSize = true };
 
     private static readonly Dictionary<string, (string El, string En)> S = new()
     {
@@ -59,8 +59,8 @@ internal sealed class MainForm : Form
         ["to_monitor"] = ("Μόνο παρακολούθηση", "Monitor only"),
         ["check_ip"] = ("Έλεγχος IP", "Check IP"),
         ["allow_ip"] = ("Εξαίρεση IP", "Allow this IP"),
-        ["feed"] = ("Πηγή", "Feed"),
-        ["tier"] = ("Επίπεδο", "Tier"),
+        ["feed"] = ("Λίστα", "List"),
+        ["tier"] = ("Ενέργεια", "Action"),
         ["entries"] = ("Εγγραφές", "Entries"),
         ["updated"] = ("Τελευταία ενημέρωση", "Last updated"),
         ["time"] = ("Ώρα", "Time"),
@@ -120,7 +120,7 @@ internal sealed class MainForm : Form
         layout.Controls.AddRange(new Control[]
         {
             top, _mode, _stats, _components, _reasons, buttons,
-            _feeds, _recent, checkRow
+            _feeds, _recent, checkRow, _author
         });
         Controls.Add(layout);
 
