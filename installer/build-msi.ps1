@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 # One-time prerequisite: dotnet tool install --global wix
 $root = Split-Path $PSScriptRoot -Parent
 $publish = Join-Path $root 'publish'
-$out = Join-Path $PSScriptRoot 'IpGuard-0.1.0.msi'
+$out = Join-Path $PSScriptRoot 'IpGuard-0.2.0.msi'
 
 dotnet publish (Join-Path $root 'src\IpGuard.Service\IpGuard.Service.csproj') `
     -c Release -r win-x64 --self-contained true -o $publish
