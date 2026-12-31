@@ -1,0 +1,29 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Install WiX
+        run: dotnet tool install --global wix
+      - name: Build MSI
+        shell: pwsh
+        run: ./installer/build-msi.ps1
+      - name: Upload unsigned artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipguard-msi
+          path: installer/*.msi
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer/*.msi
+          generate_release_notes: true
