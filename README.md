@@ -2,7 +2,7 @@
 
 Τοπική προστασία με λίστες αποκλεισμού IP για τα Windows 11. Μια υπηρεσία των Windows κατεβάζει γνωστές λίστες αποκλεισμού και αποκλείει την κίνηση **εισερχόμενη και εξερχόμενη** προς τα καταγεγραμμένα εύρη μέσω κανόνων του Windows Firewall. Ένας δίγλωσσος πελάτης Ελληνικών/Αγγλικών εμφανίζει μια βαθμολογία προστασίας, τις ροές και τους πρόσφατους αποκλεισμούς.
 
-![Πελάτης IpGuard](docs/screenshot.png)
+**Author / Δημιουργός: Nikiforos Kontopoulos, Kontopoulos Consulting, https://kontopoulos.tech**<br><br>![Πελάτης IpGuard](docs/screenshot.png)
 
 ## Τι είναι και τι δεν είναι το IpGuard
 
@@ -79,7 +79,7 @@ well-known blocklists and blocks traffic **inbound and outbound** to listed
 ranges through Windows Firewall rules. A bilingual Greek/English client
 shows a protection rating, the feeds, and recent blocks.
 
-![IpGuard client](docs/screenshot.png)
+**Author / Δημιουργός: Nikiforos Kontopoulos, Kontopoulos Consulting, https://kontopoulos.tech**<br><br>![IpGuard client](docs/screenshot.png)
 
 ## What IpGuard is and is not
 
