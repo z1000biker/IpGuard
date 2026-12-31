@@ -42,7 +42,7 @@ administrator to change settings.
 
 ## Build from source
 
-Requires the .NET 8 SDK and WiX (`dotnet tool install --global wix`).
+Requires the .NET 8 SDK and WiX 5.0.2 (`dotnet tool install --global wix --version 5.0.2`). WiX v6 and later require accepting the Open Source Maintenance Fee EULA.
 
 ```
 powershell -ExecutionPolicy Bypass -File installer\build-msi.ps1
