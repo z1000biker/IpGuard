@@ -4,46 +4,37 @@
            Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of IpGuard is already installed." />
     <MediaTemplate EmbedCab="yes" />
-
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="IpGuard">
-        <!-- Harvest every published file (service, client, runtime). -->
-        <Files Include="$(var.PublishDir)\**" />
-      </Directory>
+      <Directory Id="INSTALLFOLDER" Name="IpGuard" />
     </StandardDirectory>
-
     <StandardDirectory Id="DesktopFolder">
       <Component Id="DesktopShortcut" Guid="3D5E7F90-1B2C-4D6E-8F0A-9B1C2D3E4F50">
-        <Shortcut Id="IpGuardShortcut" Name="IpGuard"
-                  Description="IP Guard"
+        <Shortcut Id="IpGuardShortcut" Name="IpGuard" Description="IP Guard"
                   Target="[INSTALLFOLDER]IpGuard.Client.exe"
                   WorkingDirectory="INSTALLFOLDER" />
-        <RegistryValue Root="HKCU" Key="Software\IpGuard"
-                       Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\IpGuard" Name="installed"
+                       Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
-
+    <ComponentGroup Id="PublishFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PublishDir)\**" />
+    </ComponentGroup>
     <ComponentGroup Id="ServiceComponent">
       <Component Id="IpGuardService" Directory="INSTALLFOLDER"
                  Guid="6A8B0C2D-4E6F-4A8B-9C0D-1E2F3A4B5C6D">
         <File Id="IpGuardServiceExe" Source="$(var.PublishDir)\IpGuard.Service.exe" KeyPath="yes" />
-        <ServiceInstall Id="IpGuardServiceInstall" Name="IpGuard"
-                        DisplayName="IpGuard"
+        <ServiceInstall Id="IpGuardServiceInstall" Name="IpGuard" DisplayName="IpGuard"
                         Description="Local IP blocklist guard (inbound and outbound)"
-                        Type="ownProcess" Start="auto" Account="LocalSystem"
-                        ErrorControl="normal" />
+                        Type="ownProcess" Start="auto" Account="LocalSystem" ErrorControl="normal" />
         <ServiceControl Id="IpGuardServiceControl" Name="IpGuard"
-                        Start="install" Stop="both" Remove="uninstall"
-                        Wait="yes" />
+                        Start="install" Stop="both" Remove="uninstall" Wait="yes" />
       </Component>
     </ComponentGroup>
-
     <Feature Id="Main" Title="IpGuard" Level="1">
+      <ComponentGroupRef Id="PublishFiles" />
       <ComponentGroupRef Id="ServiceComponent" />
       <ComponentRef Id="DesktopShortcut" />
     </Feature>
-
-    <!-- Close a running client before files are replaced on upgrade. -->
     <CustomAction Id="KillClient" Directory="INSTALLFOLDER"
                   ExeCommand="taskkill /IM IpGuard.Client.exe /F"
                   Execute="deferred" Impersonate="no" Return="ignore" />
