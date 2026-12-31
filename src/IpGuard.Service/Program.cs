@@ -126,9 +126,9 @@ internal sealed class Engine
         new("spamhaus-drop6", "https://www.spamhaus.org/drop/dropv6.txt", "ip", "Block",   12, 10,  1000, 98),
         new("dshield",        "https://feeds.dshield.org/block.txt",      "ip", "Block",   1,  5,   100,  90),
         new("et-compromised", "https://rules.emergingthreats.net/blockrules/compromised-ips.txt",
-                                                                             "ip", "Monitor", 12, 100, 10000, 80),
+                                                                             "ip", "Block", 12, 100, 10000, 80),
         new("gr-catalogue",   "https://cyber.gov.gr/ethnikos-katalogos-apokleismoy-kakovoylon-istotopon/",
-                                                                             "domain", "Monitor", 12, 1, 5000, 95),
+                                                                             "domain", "Block", 12, 1, 5000, 95),
     };
 
     private static readonly string[] DefaultAllow =
@@ -343,13 +343,13 @@ internal sealed class Engine
                 }
             }
         }
-        var oldRules = ReadRuleState();
+        ApplyHostsBlock();        var oldRules = ReadRuleState();
         File.WriteAllLines(Path.Combine(_dataDir, "rules.txt"), newRules);
         foreach (var old in oldRules.Except(newRules))
             RunNetsh($"advfirewall firewall delete rule name=\"{old}\"");
     }
 
-    private List<string> ReadRuleState()
+    private const string HostsBegin = "# BEGIN IpGuard Greek catalogue"; private const string HostsEnd = "# END IpGuard Greek catalogue"; private const string HostsPath = @"C:\Windows\System32\drivers\etc\hosts"; private void ApplyHostsBlock() { try { if (!_state.TryGetValue("gr-catalogue", out var feedState)) return; var domains = feedState.Domains.Select(d => d.Trim().TrimEnd('.').ToLowerInvariant()).Where(d => d.Length > 0 && d.Contains('.') && d.All(c => char.IsLetterOrDigit(c) || c == '-' || c == '.') && d != "gov.gr" && !d.EndsWith(".gov.gr", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList(); var existing = File.Exists(HostsPath) ? File.ReadAllText(HostsPath) : ""; var kept = StripHostsSection(existing).TrimEnd(); var lines = new List<string> { HostsBegin }; foreach (var domain in domains) { lines.Add($"0.0.0.0 {domain}"); if (!domain.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) lines.Add($"0.0.0.0 www.{domain}"); } lines.Add(HostsEnd); var updated = (kept.Length > 0 ? kept + Environment.NewLine + Environment.NewLine : "") + string.Join(Environment.NewLine, lines) + Environment.NewLine; if (!string.Equals(existing, updated, StringComparison.Ordinal)) File.WriteAllText(HostsPath, updated); } catch { } } private void RemoveHostsBlock() { try { if (!File.Exists(HostsPath)) return; var existing = File.ReadAllText(HostsPath); var updated = StripHostsSection(existing); if (!string.Equals(existing, updated, StringComparison.Ordinal)) File.WriteAllText(HostsPath, updated.TrimEnd() + Environment.NewLine); } catch { } } private static string StripHostsSection(string content) { var lines = content.Replace(((char)13).ToString() + (char)10, ((char)10).ToString()).Split((char)10); var kept = new List<string>(); var inSection = false; foreach (var line in lines) { var trimmed = line.Trim(); if (trimmed == HostsBegin) { inSection = true; continue; } if (trimmed == HostsEnd) { inSection = false; continue; } if (!inSection) kept.Add(line); } return string.Join(Environment.NewLine, kept).TrimEnd() + Environment.NewLine; } private List<string> ReadRuleState()
     {
         try
         {
@@ -359,7 +359,7 @@ internal sealed class Engine
         catch { return new(); }
     }
 
-    public void RemoveOwnRules()
+    public void RemoveOwnRules() { RemoveHostsBlock(); RemoveOwnRulesCore(); } private void RemoveOwnRulesCore()
     {
         foreach (var name in ReadRuleState())
             RunNetsh($"advfirewall firewall delete rule name=\"{name}\"");
