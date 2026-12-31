@@ -73,6 +73,7 @@ internal sealed class Config
 {
     public string Mode { get; set; } = "Monitor"; // Monitor | Block
     public DateTime? PausedUntilUtc { get; set; }
+    public Dictionary<string, bool> Categories { get; set; } = new();
     public List<string> Allowlist { get; set; } = new();
 }
 
@@ -118,7 +119,7 @@ internal readonly struct Cidr
         Family == other.Family && Start <= other.End && other.Start <= End;
 }
 
-internal sealed class Engine
+internal partial class Engine
 {
     private static readonly FeedDef[] Feeds =
     {
@@ -157,7 +158,7 @@ internal sealed class Engine
         Directory.CreateDirectory(_cacheDir);
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("IpGuard/0.1 (local prototype)");
         _config = LoadConfig();
-        foreach (var feed in Feeds) _state[feed.Id] = LoadCache(feed);
+        foreach (var feed in AllFeeds.Where(FeedEnabled)) _state[feed.Id] = LoadCache(feed);
     }
 
     private string ConfigPath => Path.Combine(_dataDir, "config.json");
@@ -256,12 +257,12 @@ internal sealed class Engine
             resp.EnsureSuccessStatusCode();
             if (resp.Content.Headers.ContentLength > 5_000_000)
                 throw new InvalidOperationException("feed too large");
-            var text = await resp.Content.ReadAsStringAsync();
-            if (text.Length > 5_000_000) throw new InvalidOperationException("feed too large");
+            var text = feed.Kind == "category" ? await FetchCategoryTextAsync(feed, CancellationToken.None) : await resp.Content.ReadAsStringAsync();
+            if (feed.Kind != "category" && text.Length > 5_000_000) throw new InvalidOperationException("feed too large");
 
             var ranges = new List<Cidr>();
             var domains = new List<string>();
-            if (feed.Kind == "domain")
+            if (feed.Kind == "category") { ranges = ParseP2p(text).Distinct().ToList(); } else if (feed.Kind == "domain")
             {
                 domains = Regex.Matches(text, @"hxxps?://([^/\s""'<]+)")
                     .Select(m => m.Groups[1].Value.ToLowerInvariant())
@@ -285,7 +286,7 @@ internal sealed class Engine
                 }
             }
             ranges = ranges.GroupBy(r => r.Text).Select(g => g.First()).ToList();
-            int count = feed.Kind == "ip" ? ranges.Count : domains.Count;
+            int count = feed.Kind == "domain" ? domains.Count : ranges.Count;
             if (count < feed.Min || count > feed.Max)
                 throw new InvalidOperationException(
                     $"count {count} outside sane bounds {feed.Min}-{feed.Max}");
@@ -325,22 +326,23 @@ internal sealed class Engine
         var allow = AllowRanges();
         var generation = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
         var newRules = new List<string>();
-        foreach (var feed in Feeds.Where(f => f.Tier == "Block" && f.Kind == "ip"))
+        var unionRanges = new List<Cidr>();
+        foreach (var feed in AllFeeds.Where(FeedEnabled))
         {
-            var ranges = _state[feed.Id].Ranges
-                .Where(r => !allow.Any(a => a.Overlaps(r)))
-                .Select(r => r.Text).ToList();
+            if (feed.Tier != "Block" || feed.Kind == "domain") continue;
+            if (!_state.TryGetValue(feed.Id, out var feedState) || feedState.Ranges.Count == 0) continue;
+            unionRanges.AddRange(feedState.Ranges);
+        }
+        var unionTexts = UnionRangeTexts(unionRanges, allow);
+        var unionChunks = unionTexts.Chunk(400).ToList();
+        for (var i = 0; i < unionChunks.Count; i++)
+        {
             foreach (var dir in new[] { "in", "out" })
             {
-                for (int i = 0; i < ranges.Count; i += 400)
-                {
-                    var chunk = ranges.Skip(i).Take(400);
-                    var name = $"IpGuard-{feed.Id}-{dir}-{generation}-{i / 400}";
-                    var args = $"advfirewall firewall add rule name=\"{name}\" dir={dir} " +
-                               $"action=block remoteip={string.Join(",", chunk)} " +
-                               "profile=any enable=yes";
-                    if (RunNetsh(args)) newRules.Add(name);
-                }
+                var remote = string.Join(",", unionChunks[i]);
+                var ruleName = $"IpGuard-union-{dir}-{generation}-{i}";
+                if (RunNetsh($"advfirewall firewall add rule name=\"{ruleName}\" dir={dir} action=block remoteip={remote} profile=any enable=yes"))
+                    newRules.Add(ruleName);
             }
         }
         ApplyHostsBlock();        var oldRules = ReadRuleState();
@@ -498,6 +500,7 @@ internal sealed class Engine
             components = parts,
             reasons,
             blocksToday = _blocksToday,
+            categories = CategoriesJson(),
             uniqueIps = _uniqueIps,
             recent = _recent,
             allowlist = _config.Allowlist,
@@ -643,6 +646,24 @@ internal sealed class Engine
         {
             switch (cmd)
             {
+                case "set-category":
+                {
+                    var parts = (arg ?? "").Split(":"[0]);
+                    if (parts.Length != 2 || CategoryDefs.All(c => c.Id != parts[0]))
+                        return Reply(false, "unknown category");
+                    _config.Categories[parts[0]] = parts[1] == "on";
+                    SaveConfig();
+                    if (parts[1] == "on")
+                    {
+                        _ = Task.Run(async () =>
+                        {
+                            await RefreshAllAsync(force: true);
+                            WriteStatusFile();
+                        });
+                    }
+                    else Enforce();
+                    return Reply(true, "ok", StatusJson());
+                }
                 case "status":
                     return Reply(true, "ok", StatusJson());
                 case "check-ip":
@@ -704,13 +725,14 @@ internal sealed class Engine
         if (!IPAddress.TryParse(text.Trim(), out var ip))
             return JsonSerializer.Serialize(new { ip = text, verdict = "invalid" });
         var allow = AllowRanges().Any(r => r.Contains(ip));
-        var hits = Feeds.Where(f => f.Kind == "ip" &&
+        var hits = AllFeeds.Where(FeedEnabled).Where(f => f.Kind != "domain" &&
                 _state[f.Id].Ranges.Any(r => r.Contains(ip)))
             .Select(f => new { feed = f.Id, tier = f.Tier }).ToList();
         return JsonSerializer.Serialize(new
         {
             ip = ip.ToString(),
             verdict = allow ? "allowlisted" : hits.Count > 0 ? "listed" : "clean",
+            categories = CategoriesForIp(ip),
             hits
         });
     }

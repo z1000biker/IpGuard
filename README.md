@@ -58,6 +58,39 @@
 
 Ο αποκλεισμός με βάση τη διεύθυνση IP είναι απόλυτος καθώς ό,τι βρίσκεται σε αυτή τη διεύθυνση γίνεται απρόσιτο. Έχει νόημα μόνο όταν είναι σχεδόν βέβαιο ότι η καταγραφή αφορά κακόβουλη χρήση και όταν κανένας νόμιμος ιστότοπος δεν χρησιμοποιεί την ίδια διεύθυνση. Για τον ελληνικό κατάλογο, ο αποκλεισμός ανά τομέα μέσω του αρχείου hosts αφορά μόνο τους καταγεγραμμένους ιστοτόπους χωρίς να επηρεάζει οτιδήποτε άλλο χρησιμοποιεί τις ίδιες διευθύνσεις.
 
+## Κατηγορίες PeerGuardian και Bluetack
+
+Η εφαρμογή υποστηρίζει κατηγορίες λιστών PeerGuardian και Bluetack. Κάθε κατηγορία έχει δικό της διακόπτη στην εφαρμογή. Η επιλογή αποθηκεύεται στις ρυθμίσεις.
+
+Ενεργές από προεπιλογή:
+
+- Bogon
+- Hijacked
+- Spyware
+
+Ανενεργές από προεπιλογή:
+
+- Διαφημίσεις και ιχνηλάτες
+- Level1
+- Level2
+- Εκπαίδευση
+- Microsoft
+- Proxy
+- Spiders
+
+Σημειώσεις:
+
+- Οι επικαλυπτόμενες περιοχές από όλες τις ενεργές λίστες συγχωνεύονται σε μία ενιαία ένωση.
+- Οι διπλές περιοχές αφαιρούνται.
+- Ο έλεγχος μιας διεύθυνσης IP δείχνει όλες τις ενεργές κατηγορίες στις οποίες ανήκει.
+- Οι λίστες προέρχονται από την Bluetack μέσω του I-Blocklist.
+- Οι λίστες κατεβαίνουν από την πηγή κατά τη λειτουργία της εφαρμογής.
+- Οι λίστες δεν περιλαμβάνονται στο πρόγραμμα εγκατάστασης.
+- Η χρήση τους υπόκειται στους όρους χρήσης του I-Blocklist.
+- Δεν βρέθηκαν ξεχωριστές λίστες Bluetack για κυβερνητικές διευθύνσεις και διευθύνσεις εταιρειών στον κατάλογο του I-Blocklist.
+- Οι διευθύνσεις αυτές καλύπτονται εν μέρει από τις λίστες Level1 και Level2.
+- Για τον λόγο αυτό δεν προστέθηκαν ξεχωριστές κατηγορίες για κυβερνητικές διευθύνσεις και διευθύνσεις εταιρειών.
+
 ## Εγκατάσταση
 Η προεπιλεγμένη θέση εγκατάστασης είναι το `C:\Program Files\IpGuard`.
 
@@ -199,6 +232,39 @@ It is worth it only when the listing is almost certainly malicious and nothing
 legitimate shares the address. For the Greek catalogue, blocking by domain
 through the hosts file targets exactly the listed websites without touching
 anything else that shares their addresses.
+
+## PeerGuardian and Bluetack categories
+
+IpGuard supports PeerGuardian and Bluetack list categories. Each category has its own toggle in the client. The choice is stored in the configuration.
+
+Enabled by default:
+
+- Bogon
+- Hijacked
+- Spyware
+
+Disabled by default:
+
+- Ads and trackers
+- Level1
+- Level2
+- Education
+- Microsoft
+- Proxy
+- Spiders
+
+Notes:
+
+- Overlapping ranges from every enabled list are merged into one union.
+- Duplicate ranges are removed.
+- Checking an IP address shows every enabled category it belongs to.
+- The lists come from Bluetack through I-Blocklist.
+- The lists are downloaded from the source while the app runs.
+- The lists are not bundled with the installer.
+- Their use is subject to the I-Blocklist terms of service.
+- No separate Bluetack lists for government addresses and corporate addresses were found in the I-Blocklist catalogue.
+- Those addresses are partly covered by the Level1 and Level2 lists.
+- Separate government and corporate categories were therefore not added.
 
 ## Install
 The default installation location is `C:\Program Files\IpGuard`.

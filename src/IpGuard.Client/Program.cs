@@ -18,7 +18,7 @@ internal static class Program
     }
 }
 
-internal sealed class MainForm : Form
+internal partial class MainForm : Form
 {
     private string _lang = LoadLang();
     private JsonElement? _status;
@@ -32,7 +32,7 @@ internal sealed class MainForm : Form
     private readonly ListView _feeds = new() { View = View.Details, FullRowSelect = true, Height = 110, Width = 700 };
     private readonly ListView _recent = new() { View = View.Details, FullRowSelect = true, Height = 150, Width = 700 };
     private readonly TextBox _ipBox = new() { Width = 180 };
-    private readonly Label _ipResult = new() { AutoSize = false, Width = 700, Height = 40 };
+    private readonly Label _ipResult = new() { AutoSize = false, Width = 700, Height = 64 };
     private readonly Button _refresh = new() { AutoSize = true };
     private readonly Button _pause = new() { AutoSize = true };
     private readonly Button _modeBtn = new() { AutoSize = true };
@@ -123,8 +123,9 @@ internal sealed class MainForm : Form
         layout.Controls.AddRange(new Control[]
         {
             top, _mode, _stats, _components, _reasons, buttons,
-            _feeds, _recent, checkRow, _ipResult, _author
+            _feeds, _recent, _categoryPanel, checkRow, _ipResult, _author
         });
+        BuildCategoryPanel();
         Controls.Add(layout);
 
         _refresh.Click += async (_, _) =>
@@ -182,7 +183,7 @@ internal sealed class MainForm : Form
             return;
         }
         var verdict = p.GetProperty("verdict").GetString();
-        _ipResult.Text = verdict switch
+        _ipResult.Text = (verdict switch
         {
             "clean" => T("clean"),
             "allowlisted" => T("allowlisted"),
@@ -190,7 +191,7 @@ internal sealed class MainForm : Form
             _ => T("listed") + ": " + string.Join(", ",
                 p.GetProperty("hits").EnumerateArray()
                     .Select(h => h.GetProperty("feed").GetString()))
-        };
+        }) + CategoryAttribution(p);
     }
 
     private static async Task<(bool Ok, string Code, JsonElement? Payload)>
@@ -260,6 +261,7 @@ internal sealed class MainForm : Form
             _mode.Text = T("loading");
             return;
         }
+        RenderCategories(s);
         _rating.Text = s.GetProperty("rating").GetInt32() + " / 100";
         _mode.Text = (CurrentMode() == "Block" ? T("mode_block") : T("mode_monitor"))
             + (IsPaused() ? " · " + T("paused") + " " +
