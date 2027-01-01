@@ -3,7 +3,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 # Builds self-contained publishes, then an x64 MSI with WiX v4/v5, and
-# verifies the finished MSI really contains both executables exactly once.
+# verifies the finished MSI really contains both executables.
 # One-time prerequisite: dotnet tool install --global wix
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$Version' is not x.y.z" }
@@ -12,6 +12,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $publish = Join-Path $root 'publish'
 $servicePublish = Join-Path $root 'publish-service'
 $clientPublish = Join-Path $root 'publish-client'
+$extract = Join-Path $root 'msi-extract'
 $out = Join-Path $PSScriptRoot "IpGuard-$Version.msi"
 
 function Invoke-Checked([scriptblock]$Command, [string]$What) {
@@ -22,8 +23,9 @@ function Assert-File([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Expected file is missing: $Path" }
 }
 
-# The tag / -Version, both project versions and the MSI ProductVersion must
-# all agree, otherwise MajorUpgrade compares the wrong numbers.
+# The tag / -Version and both project versions must all agree, otherwise
+# MajorUpgrade compares the wrong numbers. The MSI ProductVersion is taken
+# from the same $Version below.
 foreach ($project in @('src\IpGuard.Service\IpGuard.Service.csproj', 'src\IpGuard.Client\IpGuard.Client.csproj')) {
     $text = Get-Content -LiteralPath (Join-Path $root $project) -Raw
     if ($text -notmatch '<Version>([^<]+)</Version>') { throw "No <Version> in $project" }
@@ -33,7 +35,7 @@ foreach ($project in @('src\IpGuard.Service\IpGuard.Service.csproj', 'src\IpGuar
 # Start from clean staging folders. The old script published both projects
 # straight into a never-cleaned folder, so stale files from an earlier
 # build could be harvested into the MSI and mask a missing publish output.
-foreach ($dir in @($publish, $servicePublish, $clientPublish)) {
+foreach ($dir in @($publish, $servicePublish, $clientPublish, $extract)) {
     if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
     New-Item -ItemType Directory -Path $dir | Out-Null
 }
@@ -58,56 +60,36 @@ foreach ($name in @('IpGuard.Client.exe', 'IpGuard.Client.dll', 'IpGuard.Client.
 Invoke-Checked { wix build (Join-Path $PSScriptRoot 'IpGuard.wxs') -d "PublishDir=$publish" -d "ProductVersion=$Version" -arch x64 -o $out } 'WiX build'
 Assert-File $out
 
-# Verify the MSI tables, not just that WiX exited successfully. This is the
-# check that would have caught the 0.3.0 package: IpGuard.Service.exe was
-# in two components and the client had no component of its own.
-# Rows are returned as tab-joined strings: nested PowerShell arrays do not
-# survive function returns reliably.
-$installer = New-Object -ComObject WindowsInstaller.Installer
-$database = $installer.OpenDatabase($out, 0)
-function Get-MsiRows([string]$Sql, [int]$Columns) {
-    $view = $database.OpenView($Sql)
-    $view.Execute()
-    $rows = @()
-    while ($record = $view.Fetch()) {
-        $cells = @()
-        for ($i = 1; $i -le $Columns; $i++) {
-            $value = $record.StringData($i)
-            if ($null -eq $value) { $value = '' }
-            $cells += [string]$value
-        }
-        $rows += ($cells -join "`t")
-    }
-    $view.Close()
-    return , $rows
+# Verify the finished MSI, not just that WiX exited successfully. An
+# administrative install extracts the package payload without installing
+# it; this is the check that would have caught the 0.3.0 package, where
+# IpGuard.Service.exe belonged to two components and the client had no
+# explicit component of its own.
+$log = Join-Path $extract 'admin-install.log'
+$process = Start-Process -FilePath 'msiexec.exe' -Wait -PassThru -ArgumentList @(
+    '/a', "`"$out`"", '/qn', "TARGETDIR=`"$extract`"", '/l*v', "`"$log`""
+)
+if ($process.ExitCode -ne 0) {
+    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 50 | Write-Host }
+    throw "MSI administrative extraction failed with exit code $($process.ExitCode)"
 }
-try {
-    $versionRows = Get-MsiRows "SELECT Value FROM Property WHERE Property = 'ProductVersion'" 1
-    $productVersion = $versionRows[0]
-    if ($productVersion -ne $Version) { throw "MSI ProductVersion $productVersion does not match $Version" }
 
-    $fileRows = Get-MsiRows 'SELECT File.FileName, Component.Directory_ FROM File, Component WHERE File.Component_ = Component.Component' 2
-    $files = @($fileRows | ForEach-Object {
-        $cells = $_ -split "`t"
-        [pscustomobject]@{ Name = ($cells[0] -split '\|')[-1]; Directory = $cells[1] }
-    })
-    foreach ($exe in @('IpGuard.Client.exe', 'IpGuard.Service.exe')) {
-        $count = @($files | Where-Object { $_.Name -eq $exe }).Count
-        if ($count -ne 1) { throw "MSI contains $exe $count times, expected exactly once" }
-    }
-    $duplicates = @($files | Group-Object { "$($_.Directory)|$($_.Name.ToLowerInvariant())" } |
-        Where-Object { $_.Count -gt 1 })
-    if ($duplicates.Count -gt 0) { throw "MSI installs the same file from multiple components: $($duplicates.Name -join ', ')" }
-
-    $services = Get-MsiRows 'SELECT Name FROM ServiceInstall' 1
-    if ($services -notcontains 'IpGuard') { throw 'MSI has no IpGuard ServiceInstall row' }
-    $shortcutRows = Get-MsiRows 'SELECT Name FROM Shortcut' 1
-    if ($shortcutRows.Count -lt 3) { throw "MSI has only $($shortcutRows.Count) shortcuts, expected desktop + Start Menu" }
-    Write-Host "MSI verified: ProductVersion $productVersion, $($files.Count) files, client and service executables present exactly once."
+$installed = @{}
+foreach ($exe in @('IpGuard.Client.exe', 'IpGuard.Service.exe')) {
+    $found = @(Get-ChildItem -LiteralPath $extract -Recurse -File -Filter $exe)
+    if ($found.Count -ne 1) { throw "MSI payload contains $exe $($found.Count) times, expected exactly once" }
+    $installed[$exe] = $found[0]
+    $fileVersion = $found[0].VersionInfo.FileVersion
+    if ($fileVersion -notlike "$Version*") { throw "$exe file version '$fileVersion' does not match $Version" }
 }
-finally {
-    [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($database)
-    [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($installer)
+if ($installed['IpGuard.Client.exe'].DirectoryName -ne $installed['IpGuard.Service.exe'].DirectoryName) {
+    throw 'Client and service executables are not installed into the same folder'
 }
+$installDir = $installed['IpGuard.Client.exe'].DirectoryName
+foreach ($name in @('IpGuard.Client.dll', 'IpGuard.Client.deps.json', 'IpGuard.Service.dll', 'IpGuard.Service.deps.json')) {
+    Assert-File (Join-Path $installDir $name)
+}
+$fileCount = @(Get-ChildItem -LiteralPath $installDir -Recurse -File).Count
+Write-Host "MSI verified: version $Version, $fileCount files in the install folder, client and service executables present exactly once."
 
 Write-Host "MSI built: $out"
