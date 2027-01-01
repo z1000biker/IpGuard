@@ -1,26 +1,81 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- ProductCode is intentionally omitted: WiX generates a new one for every
+       build, which MajorUpgrade requires. UpgradeCode must never change. -->
   <Package Name="IpGuard" Manufacturer="Kontopoulos Consulting"
-           Version="0.3.0" UpgradeCode="8F4B2C1E-7A3D-4E5F-9B6A-1C2D3E4F5A6B"
-           Scope="perMachine">
+           Version="$(var.ProductVersion)" UpgradeCode="8F4B2C1E-7A3D-4E5F-9B6A-1C2D3E4F5A6B"
+           Scope="perMachine" Language="1033" Compressed="yes" InstallerVersion="500">
     <Icon Id="IpGuardIcon" SourceFile="$(sys.SOURCEFILEDIR)../assets/ipguard.ico" />
     <Property Id="ARPPRODUCTICON" Value="IpGuardIcon" />
-    <MajorUpgrade DowngradeErrorMessage="A newer version of IpGuard is already installed." />
+    <!-- Force every file to be (re)installed instead of trusting file-version
+         comparisons or a previous component registration. This is what makes
+         a same-version reinstall / repair actually replace the executables
+         instead of merely reconfiguring the existing product. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <!-- Remove the old product right after InstallValidate, i.e. before any
+         new files are installed. With a late schedule, removing the old
+         product after installing the new one can delete files the new
+         product just installed when component GUIDs have changed.
+         AllowSameVersionUpgrades makes reinstalling the same version a real
+         major upgrade instead of a maintenance-mode reconfigure. -->
+    <MajorUpgrade Schedule="afterInstallValidate" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of IpGuard is already installed." />
     <MediaTemplate EmbedCab="yes" />
+
+    <!-- Stop a running client before validation / file removal so its
+         executable is never locked during install, upgrade or uninstall.
+         This must not be conditioned on Installed: during a major upgrade
+         the new product is not Installed yet, so such a condition meant the
+         client was never stopped on upgrade. Return="ignore" because
+         taskkill exits non-zero when no client is running. -->
+    <CustomAction Id="KillClient" Directory="System64Folder"
+                  ExeCommand="taskkill.exe /IM IpGuard.Client.exe /F /T"
+                  Execute="immediate" Impersonate="yes" Return="ignore" />
+    <InstallUISequence>
+      <Custom Action="KillClient" Before="ExecuteAction" />
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <Custom Action="KillClient" Before="InstallValidate" />
+    </InstallExecuteSequence>
+
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="IpGuard" />
     </StandardDirectory>
+
     <StandardDirectory Id="DesktopFolder">
-      <Component Id="DesktopShortcut" Guid="3D5E7F90-1B2C-4D6E-8F0A-9B1C2D3E4F50">
+      <!-- New GUID and HKLM key path: this is a perMachine package, so an
+           HKCU key path made the component per-user. A component GUID must
+           change when its key path changes. -->
+      <Component Id="DesktopShortcut" Guid="9B2F4D6E-8A1C-4F3B-B5D7-2E9A6C4F8D10">
         <Shortcut Id="IpGuardShortcut" Name="IpGuard" Description="IP Guard"
                   Target="[INSTALLFOLDER]IpGuard.Client.exe"
-                  WorkingDirectory="INSTALLFOLDER" Icon="IpGuardIcon" />
-        <RegistryValue Root="HKCU" Key="Software\IpGuard" Name="installed"
+                  WorkingDirectory="INSTALLFOLDER" Icon="IpGuardIcon" IconIndex="0" />
+        <RegistryValue Root="HKLM" Key="Software\IpGuard" Name="desktopShortcut"
                        Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
+
+    <!-- Harvested publish output: runtime and dependency files only.
+         Both executables are EXCLUDED here and authored explicitly below.
+         Previously the harvest included IpGuard.Service.exe, which was then
+         authored a second time in the service component, so the same
+         destination file belonged to two components (a component-rule
+         violation). Windows Installer then ref-counts / removes that file
+         unpredictably across upgrade and uninstall, and the client had no
+         explicit component of its own at all. -->
     <ComponentGroup Id="PublishFiles" Directory="INSTALLFOLDER">
-      <Files Include="$(var.PublishDir)\**" />
+      <Files Include="$(var.PublishDir)\**">
+        <Exclude Files="$(var.PublishDir)\IpGuard.Client.exe" />
+        <Exclude Files="$(var.PublishDir)\IpGuard.Service.exe" />
+      </Files>
     </ComponentGroup>
+
+    <ComponentGroup Id="ClientComponent">
+      <Component Id="IpGuardClient" Directory="INSTALLFOLDER"
+                 Guid="C4E7A91B-2D6F-4B8A-9E13-5F7A2C8D6B40">
+        <File Id="IpGuardClientExe" Source="$(var.PublishDir)\IpGuard.Client.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
     <ComponentGroup Id="ServiceComponent">
       <Component Id="IpGuardService" Directory="INSTALLFOLDER"
                  Guid="6A8B0C2D-4E6F-4A8B-9C0D-1E2F3A4B5C6D">
@@ -32,27 +87,26 @@
                         Start="install" Stop="both" Remove="uninstall" Wait="yes" />
       </Component>
     </ComponentGroup>
+
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="ProgramMenuDir" Name="IpGuard">
-        <Component Id="StartMenuShortcuts" Guid="61EE7C1F-31B5-4B50-9F96-8FEA4D1BCFDF">
-          <Shortcut Id="StartMenuClientShortcut" Name="IpGuard" Description="IpGuard client" Target="[INSTALLFOLDER]IpGuard.Client.exe" WorkingDirectory="INSTALLFOLDER" Icon="IpGuardIcon" />
-          <Shortcut Id="StartMenuUninstallShortcut" Name="Uninstall IpGuard" Description="Uninstall IpGuard" Target="[System64Folder]msiexec.exe" Arguments="/x [ProductCode]" WorkingDirectory="INSTALLFOLDER" />
-          <RegistryValue Root="HKCU" Key="Software\IpGuard" Name="startMenu" Type="integer" Value="1" KeyPath="yes" />
+        <!-- New GUID and HKLM key path, as for the desktop shortcut. -->
+        <Component Id="StartMenuShortcuts" Guid="5D8C1A3F-7E2B-4A9D-8C6F-1B4E9D2A7F30">
+          <Shortcut Id="StartMenuClientShortcut" Name="IpGuard" Description="IpGuard client" Target="[INSTALLFOLDER]IpGuard.Client.exe" WorkingDirectory="INSTALLFOLDER" Icon="IpGuardIcon" IconIndex="0" />
+          <Shortcut Id="StartMenuUninstallShortcut" Name="Uninstall IpGuard" Description="Uninstall IpGuard" Target="[System64Folder]msiexec.exe" Arguments="/x [ProductCode]" Icon="IpGuardIcon" IconIndex="0" />
+          <RegistryValue Root="HKLM" Key="Software\IpGuard" Name="startMenu" Type="integer" Value="1" KeyPath="yes" />
           <RemoveFolder Id="RemoveProgramMenuDir" Directory="ProgramMenuDir" On="uninstall" />
         </Component>
       </Directory>
     </StandardDirectory>
-    <Feature Id="Main" Title="IpGuard" Level="1">
+
+    <Feature Id="Main" Title="IpGuard" Level="1" Absent="disallow"
+             AllowAdvertise="no" InstallDefault="local">
       <ComponentGroupRef Id="PublishFiles" />
+      <ComponentGroupRef Id="ClientComponent" />
       <ComponentGroupRef Id="ServiceComponent" />
       <ComponentRef Id="DesktopShortcut" />
       <ComponentRef Id="StartMenuShortcuts" />
     </Feature>
-    <CustomAction Id="KillClient" Directory="INSTALLFOLDER"
-                  ExeCommand="taskkill /IM IpGuard.Client.exe /F"
-                  Execute="deferred" Impersonate="no" Return="ignore" />
-    <InstallExecuteSequence>
-      <Custom Action="KillClient" Before="InstallFiles" Condition="Installed" />
-    </InstallExecuteSequence>
   </Package>
 </Wix>
