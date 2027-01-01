@@ -67,7 +67,13 @@ function Get-MsiRows([string]$Sql, [int]$Columns) {
     $rows = @()
     while ($record = $view.Fetch()) {
         $row = @()
-        for ($i = 1; $i -le $Columns; $i++) { $row += $record.StringData($i) }
+        for ($i = 1; $i -le $Columns; $i++) {
+            # StringData returns $null for integer columns such as
+            # Component.Attributes; fall back to IntegerData for those.
+            $value = $record.StringData($i)
+            if ($null -eq $value) { $value = [string]$record.IntegerData($i) }
+            $row += $value
+        }
         $rows += , $row
     }
     $view.Close()
