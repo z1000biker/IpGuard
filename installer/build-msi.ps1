@@ -59,6 +59,8 @@ Assert-File $out
 # Verify the MSI tables, not just that WiX exited successfully. This is the
 # check that would have caught the 0.3.0 package: IpGuard.Service.exe was
 # in two components and the client had no component of its own.
+# Rows are returned as tab-joined strings: nested PowerShell arrays do not
+# survive function returns reliably.
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $database = $installer.OpenDatabase($out, 0)
 function Get-MsiRows([string]$Sql, [int]$Columns) {
@@ -66,15 +68,18 @@ function Get-MsiRows([string]$Sql, [int]$Columns) {
     $view.Execute()
     $rows = @()
     while ($record = $view.Fetch()) {
-        $row = @()
+        $cells = @()
         for ($i = 1; $i -le $Columns; $i++) {
             # StringData returns $null for integer columns such as
             # Component.Attributes; fall back to IntegerData for those.
             $value = $record.StringData($i)
-            if ($null -eq $value) { $value = [string]$record.IntegerData($i) }
-            $row += $value
+            if ($null -eq $value) {
+                $intValue = $record.IntegerData($i)
+                $value = if ($null -eq $intValue) { '' } else { [string]$intValue }
+            }
+            $cells += [string]$value
         }
-        $rows += , $row
+        $rows += ($cells -join "`t")
     }
     $view.Close()
     return , $rows
@@ -85,15 +90,21 @@ try {
     # an x64 package installing under Program Files, not Program Files (x86).
     $attributeRows = Get-MsiRows "SELECT Attributes FROM Component WHERE Directory_ = 'INSTALLFOLDER'" 1
     if ($attributeRows.Count -eq 0) { throw 'MSI has no components installing into INSTALLFOLDER' }
-    foreach ($row in $attributeRows) {
-        if (([int]$row[0] -band 256) -eq 0) { throw "MSI component with Attributes $($row[0]) is not 64-bit" }
+    foreach ($attributes in $attributeRows) {
+        if ($attributes -eq '' -or (([int]$attributes -band 256) -eq 0)) {
+            throw "MSI component with Attributes '$attributes' is not 64-bit"
+        }
     }
 
-    $productVersion = (Get-MsiRows "SELECT Value FROM Property WHERE Property = 'ProductVersion'" 1)[0][0]
+    $versionRows = Get-MsiRows "SELECT Value FROM Property WHERE Property = 'ProductVersion'" 1
+    $productVersion = $versionRows[0]
     if ($productVersion -ne $Version) { throw "MSI ProductVersion $productVersion does not match $Version" }
 
     $fileRows = Get-MsiRows 'SELECT File.FileName, Component.Directory_ FROM File, Component WHERE File.Component_ = Component.Component' 2
-    $files = @($fileRows | ForEach-Object { [pscustomobject]@{ Name = ($_[0] -split '\|')[-1]; Directory = $_[1] } })
+    $files = @($fileRows | ForEach-Object {
+        $cells = $_ -split "`t"
+        [pscustomobject]@{ Name = ($cells[0] -split '\|')[-1]; Directory = $cells[1] }
+    })
     foreach ($exe in @('IpGuard.Client.exe', 'IpGuard.Service.exe')) {
         $count = @($files | Where-Object { $_.Name -eq $exe }).Count
         if ($count -ne 1) { throw "MSI contains $exe $count times, expected exactly once" }
@@ -102,8 +113,7 @@ try {
         Where-Object { $_.Count -gt 1 })
     if ($duplicates.Count -gt 0) { throw "MSI installs the same file from multiple components: $($duplicates.Name -join ', ')" }
 
-    $serviceRows = Get-MsiRows 'SELECT Name FROM ServiceInstall' 1
-    $services = @($serviceRows | ForEach-Object { $_[0] })
+    $services = Get-MsiRows 'SELECT Name FROM ServiceInstall' 1
     if ($services -notcontains 'IpGuard') { throw 'MSI has no IpGuard ServiceInstall row' }
     $shortcutRows = Get-MsiRows 'SELECT Name FROM Shortcut' 1
     if ($shortcutRows.Count -lt 3) { throw "MSI has only $($shortcutRows.Count) shortcuts, expected desktop + Start Menu" }
