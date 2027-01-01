@@ -99,6 +99,20 @@
 - Η ομάδα περιέχει συντόμευση για την απεγκατάσταση του IpGuard.
 - Δημιουργείται επίσης συντόμευση στην επιφάνεια εργασίας.
 
+### Υπηρεσία, διαχειριστής και έλεγχος IP
+
+- Η υπηρεσία Windows **IpGuard** εγκαθίσταται μαζί με το πρόγραμμα, ξεκινά αμέσως μετά την εγκατάσταση και έχει τύπο εκκίνησης **Αυτόματη**, ώστε να ξεκινά μόνη της σε κάθε εκκίνηση των Windows. Δεν χρειάζεται να την ξεκινάς χειροκίνητα.
+- Άνοιξε τον client από **Έναρξη → IpGuard → IpGuard** ως κανονικός χρήστης. Η προβολή κατάστασης και ο **Έλεγχος IP** δεν χρειάζονται δικαιώματα διαχειριστή.
+- Δικαιώματα διαχειριστή χρειάζονται μόνο για αλλαγές: λειτουργία Block/Monitor, παύση/συνέχιση, ανανέωση λιστών, ενεργοποίηση/απενεργοποίηση κατηγοριών και προσθήκη στη λίστα επιτρεπόμενων. Για αυτές, κλείσε τον client και άνοιξέ τον με δεξί κλικ → **Εκτέλεση ως διαχειριστής**.
+- Δοκιμή ελέγχου IP: γράψε `1.10.16.1` στο πεδίο ελέγχου και πάτησε **Έλεγχος IP**. Το αποτέλεσμα εμφανίζεται κάτω από το πεδίο και δείχνει αν η IP είναι καθαρή, καταχωρισμένη σε λίστα ή στη λίστα επιτρεπόμενων, μαζί με τις κατηγορίες που ταιριάζουν.
+
+### Αν η υπηρεσία δεν απαντά
+
+1. Περίμενε λίγα δευτερόλεπτα μετά την εγκατάσταση ή την εκκίνηση των Windows και δοκίμασε ξανά τον έλεγχο IP· δεν χρειάζεται διαχειριστής για αυτό.
+2. Πάτησε **Win+R**, γράψε `services.msc` και πάτησε Enter. Βρες την υπηρεσία **IpGuard**: πρέπει να είναι **Σε εκτέλεση** και **Αυτόματη**. Αν είναι σταματημένη, ξεκίνα την (αυτό το βήμα μπορεί να ζητήσει διαχειριστή).
+3. Κλείσε και ξανάνοιξε τον client από το μενού Έναρξη και δοκίμασε ξανά `1.10.16.1`.
+4. Αν συνεχίζει, σημείωσε τον κωδικό στην παρένθεση στο μήνυμα σφάλματος (π.χ. `no_reply`, `timeout`, `service_error`) και κάνε επανεκκίνηση ή επανεγκατάσταση της τελευταίας έκδοσης MSI.
+
 
 Κατεβάστε το πρόγραμμα εγκατάστασης από τη σελίδα των [εκδόσεων](../../releases) και εκτελέστε το. Θα σας ζητηθούν δικαιώματα διαχειριστή καθώς το IpGuard εγκαθιστά μια υπηρεσία των Windows και κανόνες τείχους προστασίας. Κατά την απεγκατάσταση, η υπηρεσία και όλοι οι κανόνες του IpGuard αφαιρούνται.
 
@@ -273,6 +287,20 @@ The default installation location is `C:\Program Files\IpGuard`.
 - The group contains a shortcut to the IpGuard client.
 - The group contains an uninstall shortcut.
 - A desktop shortcut is also created.
+
+### Service, administrator rights, and checking an IP
+
+- The **IpGuard** Windows service is installed with the program, starts immediately after installation, and is set to **Automatic** startup, so it starts by itself at every Windows boot. You do not need to start it manually.
+- Open the client from **Start → IpGuard → IpGuard** as a normal user. Viewing status and using **Check IP** do not require administrator rights.
+- Administrator rights are needed only for changes: Block/Monitor mode, pause/resume, refreshing lists, enabling/disabling categories, and adding to the allowlist. For those, close the client and reopen it with right-click → **Run as administrator**.
+- Check-IP test: type `1.10.16.1` in the check field and click **Check IP**. The result appears below the field and shows whether the IP is clean, listed, or allowlisted, together with any matching categories.
+
+### If the service is not responding
+
+1. Wait a few seconds after installation or Windows startup and try Check IP again; administrator rights are not needed for this.
+2. Press **Win+R**, type `services.msc`, and press Enter. Find the **IpGuard** service: it should be **Running** and **Automatic**. If it is stopped, start it (this step may ask for administrator rights).
+3. Close and reopen the client from the Start Menu and test `1.10.16.1` again.
+4. If it still fails, note the code in parentheses in the error message (for example `no_reply`, `timeout`, or `service_error`), then restart Windows or reinstall the latest MSI.
 
 
 Download the installer from [releases](../../releases) and run it. Administrator
