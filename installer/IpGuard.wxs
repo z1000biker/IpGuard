@@ -100,7 +100,7 @@
       </Directory>
     </StandardDirectory>
 
-    <Feature Id="Main" Title="IpGuard" Level="1" Absent="disallow"
+    <Feature Id="Main" Title="IpGuard" Level="1" AllowAbsent="no"
              AllowAdvertise="no" InstallDefault="local">
       <ComponentGroupRef Id="PublishFiles" />
       <ComponentGroupRef Id="ClientComponent" />
