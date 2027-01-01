@@ -14,16 +14,30 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Install WiX
         run: dotnet tool install --global wix --version 5.0.2
-      - name: Build MSI
+      # The tag is the single source of truth for the release version. The
+      # build script fails if either project version disagrees with it, and
+      # verifies the finished MSI (x64, ProductVersion, both executables
+      # present exactly once, service and shortcuts) before this workflow
+      # is allowed to publish anything.
+      - name: Version from tag
+        id: version
         shell: pwsh
-        run: ./installer/build-msi.ps1
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Tag '${{ github.ref_name }}' is not vX.Y.Z" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Build and verify MSI
+        shell: pwsh
+        run: ./installer/build-msi.ps1 -Version ${{ steps.version.outputs.version }}
       - name: Upload unsigned artifact
         uses: actions/upload-artifact@v4
         with:
           name: ipguard-msi
-          path: installer/*.msi
+          path: installer/IpGuard-${{ steps.version.outputs.version }}.msi
+          if-no-files-found: error
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: installer/*.msi
+          files: installer/IpGuard-${{ steps.version.outputs.version }}.msi
+          fail_on_unmatched_files: true
           generate_release_notes: true
