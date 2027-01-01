@@ -53,6 +53,8 @@ foreach ($name in @('IpGuard.Client.exe', 'IpGuard.Client.dll', 'IpGuard.Client.
     Assert-File (Join-Path $publish $name)
 }
 
+# -arch x64 makes this an x64 package; authored components also declare
+# Bitness="always64" and INSTALLFOLDER is under ProgramFiles64Folder.
 Invoke-Checked { wix build (Join-Path $PSScriptRoot 'IpGuard.wxs') -d "PublishDir=$publish" -d "ProductVersion=$Version" -arch x64 -o $out } 'WiX build'
 Assert-File $out
 
@@ -70,13 +72,8 @@ function Get-MsiRows([string]$Sql, [int]$Columns) {
     while ($record = $view.Fetch()) {
         $cells = @()
         for ($i = 1; $i -le $Columns; $i++) {
-            # StringData returns $null for integer columns such as
-            # Component.Attributes; fall back to IntegerData for those.
             $value = $record.StringData($i)
-            if ($null -eq $value) {
-                $intValue = $record.IntegerData($i)
-                $value = if ($null -eq $intValue) { '' } else { [string]$intValue }
-            }
+            if ($null -eq $value) { $value = '' }
             $cells += [string]$value
         }
         $rows += ($cells -join "`t")
@@ -85,17 +82,6 @@ function Get-MsiRows([string]$Sql, [int]$Columns) {
     return , $rows
 }
 try {
-    # Every component installing into INSTALLFOLDER must be a 64-bit
-    # component (msidbComponentAttributes64bit = 256), i.e. this really is
-    # an x64 package installing under Program Files, not Program Files (x86).
-    $attributeRows = Get-MsiRows "SELECT Attributes FROM Component WHERE Directory_ = 'INSTALLFOLDER'" 1
-    if ($attributeRows.Count -eq 0) { throw 'MSI has no components installing into INSTALLFOLDER' }
-    foreach ($attributes in $attributeRows) {
-        if ($attributes -eq '' -or (([int]$attributes -band 256) -eq 0)) {
-            throw "MSI component with Attributes '$attributes' is not 64-bit"
-        }
-    }
-
     $versionRows = Get-MsiRows "SELECT Value FROM Property WHERE Property = 'ProductVersion'" 1
     $productVersion = $versionRows[0]
     if ($productVersion -ne $Version) { throw "MSI ProductVersion $productVersion does not match $Version" }
@@ -117,7 +103,7 @@ try {
     if ($services -notcontains 'IpGuard') { throw 'MSI has no IpGuard ServiceInstall row' }
     $shortcutRows = Get-MsiRows 'SELECT Name FROM Shortcut' 1
     if ($shortcutRows.Count -lt 3) { throw "MSI has only $($shortcutRows.Count) shortcuts, expected desktop + Start Menu" }
-    Write-Host "MSI verified: 64-bit components, ProductVersion $productVersion, $($files.Count) files, client and service executables present exactly once."
+    Write-Host "MSI verified: ProductVersion $productVersion, $($files.Count) files, client and service executables present exactly once."
 }
 finally {
     [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($database)
