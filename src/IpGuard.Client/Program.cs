@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.IO.Pipes;
 using System.Text;
-using System.Text.Json;
+using System.Text.Json;using System.Security.Principal;
 
 // IpGuard bilingual client (Greek / English).
 // Talks to the IpGuard service over a named pipe. Read-only actions work for
@@ -69,8 +69,8 @@ internal partial class MainForm : Form
         ["port"] = ("Θύρα", "Port"),
         ["in"] = ("εισερχόμενη", "inbound"),
         ["out"] = ("εξερχόμενη", "outbound"),
-        ["service_offline"] = ("Η υπηρεσία IpGuard δεν απαντά. Ξεκίνα την υπηρεσία ή τρέξε τον client ως διαχειριστής για αλλαγές.",
-                               "The IpGuard service is not responding. Start the service; run the client as administrator to make changes."),
+        ["service_offline"] = ("Η υπηρεσία IpGuard δεν απαντά. Ο έλεγχος IP και η κατάσταση δεν χρειάζονται διαχειριστή. Η υπηρεσία ξεκινά αυτόματα· άνοιξε τις Υπηρεσίες των Windows (services.msc), βρες το IpGuard και ξεκίνα το αν είναι σταματημένο, μετά δοκίμασε ξανά. Διαχειριστής χρειάζεται μόνο για αλλαγές.",
+                               "The IpGuard service is not responding. Checking an IP and viewing status do not need administrator rights. The service starts automatically; open Windows Services (services.msc), find IpGuard, start it if it is stopped, then try again. Administrator rights are needed only for changes."),
         ["admin_required"] = ("Χρειάζεται εκτέλεση ως διαχειριστής για αυτή την ενέργεια. Κλείστε το IpGuard και ανοίξτε το ξανά με δεξί κλικ και επιλογή «Εκτέλεση ως διαχειριστής».", "Administrator rights are required for this action. Close IpGuard and reopen it by right-clicking it and choosing Run as administrator."),
         ["clean"] = ("Δεν βρίσκεται σε καμία λίστα.", "Not on any list."),
         ["allowlisted"] = ("Βρίσκεται στη λίστα εξαιρέσεων.", "It is on the allowlist."),
@@ -91,7 +91,7 @@ internal partial class MainForm : Form
         ["exit"] = ("Έξοδος", "Exit"),
     };
 
-    private string T(string key) => S.TryGetValue(key, out var v)
+    private void StyleModern(Control root) { BackColor = Color.FromArgb(243, 246, 251); Font = new Font("Segoe UI", 10F); Width = 940; Height = 820; MinimumSize = new Size(840, 700); _title.Font = new Font("Segoe UI", 22F, FontStyle.Bold); _title.ForeColor = Color.FromArgb(18, 38, 74); _rating.Font = new Font("Segoe UI", 15F, FontStyle.Bold); _rating.BackColor = Color.White; _rating.Padding = new Padding(14, 8, 14, 8); _rating.Margin = new Padding(16, 4, 4, 4); _mode.Font = new Font("Segoe UI", 11F, FontStyle.Bold); _mode.ForeColor = Color.FromArgb(18, 38, 74); _ipBox.Font = new Font("Segoe UI", 12F); _ipBox.Width = 250; _ipBox.BorderStyle = BorderStyle.FixedSingle; _ipResult.BackColor = Color.White; _ipResult.BorderStyle = BorderStyle.FixedSingle; _ipResult.Padding = new Padding(14); _ipResult.Font = new Font("Segoe UI", 11F); _feeds.BackColor = Color.White; _recent.BackColor = Color.White; _feeds.BorderStyle = BorderStyle.FixedSingle; _recent.BorderStyle = BorderStyle.FixedSingle; _feeds.Padding = new Padding(12); _recent.Padding = new Padding(12); _feeds.Font = new Font("Consolas", 9.5F); _recent.Font = new Font("Consolas", 9.5F); _categoryPanel.BackColor = Color.White; _categoryPanel.Padding = new Padding(12); _author.ForeColor = Color.FromArgb(110, 122, 140); _author.Font = new Font("Segoe UI", 8.5F); _author.Margin = new Padding(4, 18, 4, 8); StyleControl(root); void Fit() { int w = Math.Max(720, ClientSize.Width - 72); _feeds.Width = w; _recent.Width = w; _feeds.Height = 150; _recent.Height = 130; foreach (var l in new Control[] { _mode, _stats, _components, _reasons, _feeds, _recent, _ipResult, _author }) l.MaximumSize = new Size(w, 0); _categoryPanel.MaximumSize = new Size(w, 0); } Resize += (_, _) => Fit(); Fit(); } private void StyleControl(Control root) { foreach (Control c in root.Controls) { c.Margin = new Padding(4, 4, 4, 7); if (c is Button b) { bool primary = b == _checkBtn; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderColor = primary ? Color.FromArgb(22, 92, 200) : Color.FromArgb(190, 202, 220); b.FlatAppearance.BorderSize = 1; b.BackColor = primary ? Color.FromArgb(22, 92, 200) : Color.White; b.ForeColor = primary ? Color.White : Color.FromArgb(18, 38, 74); b.Font = new Font("Segoe UI", 10F, primary ? FontStyle.Bold : FontStyle.Regular); b.Padding = new Padding(14, 7, 14, 7); b.MinimumSize = new Size(122, 38); b.Cursor = Cursors.Hand; b.UseVisualStyleBackColor = false; } else if (c is CheckBox cb) { cb.BackColor = Color.White; cb.Font = new Font("Segoe UI", 10F); cb.ForeColor = Color.FromArgb(32, 45, 66); cb.Padding = new Padding(8, 5, 10, 5); cb.Margin = new Padding(4); cb.Cursor = Cursors.Hand; } else if (c is GroupBox g) { g.BackColor = Color.White; g.ForeColor = Color.FromArgb(18, 38, 74); g.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold); g.Padding = new Padding(12); } else if (c is Label l && l != _title && l != _rating && l != _author) { l.ForeColor = Color.FromArgb(32, 45, 66); if (l.Font.Size < 9.5F) l.Font = new Font("Segoe UI", 10F, l.Font.Style); } StyleControl(c); } } private string T(string key) => S.TryGetValue(key, out var v)
         ? (_lang == "el" ? v.El : v.En) : key;
 
     public MainForm()
@@ -126,7 +126,7 @@ internal partial class MainForm : Form
             _feeds, _recent, _categoryPanel, checkRow, _ipResult, _author
         });
         BuildCategoryPanel();
-        Controls.Add(layout);
+        Controls.Add(layout); StyleModern(layout);
 
         _refresh.Click += async (_, _) =>
         {
@@ -176,10 +176,10 @@ internal partial class MainForm : Form
 
     private async Task CheckIpAsync()
     {
-        var (ok, _, payload) = await PipeAsync("check-ip", _ipBox.Text.Trim());
+        var (ok, _, payload) = await PipeAsync("check-ip", _ipBox.Text.Trim()); if (!ok) { await Task.Delay(750); (ok, _, payload) = await PipeAsync("check-ip", _ipBox.Text.Trim()); }
         if (!ok || payload is not { } p)
         {
-            _ipResult.Text = T("service_offline");
+            _ipResult.ForeColor = Color.FromArgb(160, 40, 40); _ipResult.Text = T("service_offline") + " (" + payload + ")";
             return;
         }
         var verdict = p.GetProperty("verdict").GetString();
@@ -201,7 +201,7 @@ internal partial class MainForm : Form
         {
             using var pipe = new NamedPipeClientStream(
                 ".", "IpGuard", PipeDirection.InOut, PipeOptions.Asynchronous);
-            await pipe.ConnectAsync(3000);
+            await pipe.ConnectAsync(10000);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             // Length-prefixed framing, raw bytes only. StreamReader/Writer
             // buffering on a duplex pipe deadlocked the previous version.

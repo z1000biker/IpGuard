@@ -558,7 +558,7 @@ internal partial class Engine
                         {
                             var line = await ReadFramedAsync(connected, ct);
                             if (line is null) return;
-                            var response = await HandleCommandAsync(line, connected);
+                            string response; try { response = await HandleCommandAsync(line, connected); } catch (Exception ex) { response = Reply(false, "service_error: " + ex.GetType().Name); }
                             await WriteFramedAsync(connected, response, ct);
                         }
                         catch { }
@@ -622,7 +622,7 @@ internal partial class Engine
         }
         catch { return Reply(false, "bad_request"); }
 
-        bool mutating = cmd is "set-mode" or "pause" or "resume" or "allow-add" or "refresh";
+        bool mutating = cmd is "set-mode" or "set-category" or "pause" or "resume" or "allow-add" or "allow-remove" or "refresh";
         if (mutating && !ClientIsAdmin(pipe))
             return Reply(false, "admin_required");
 
@@ -726,7 +726,7 @@ internal partial class Engine
             return JsonSerializer.Serialize(new { ip = text, verdict = "invalid" });
         var allow = AllowRanges().Any(r => r.Contains(ip));
         var hits = AllFeeds.Where(FeedEnabled).Where(f => f.Kind != "domain" &&
-                _state[f.Id].Ranges.Any(r => r.Contains(ip)))
+                (_state.TryGetValue(f.Id, out var st) && st.Ranges.Any(r => r.Contains(ip))))
             .Select(f => new { feed = f.Id, tier = f.Tier }).ToList();
         return JsonSerializer.Serialize(new
         {

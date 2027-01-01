@@ -1,5 +1,5 @@
 param(
-    [string]$Version = '0.3.1'
+    [string]$Version = '0.3.2'
 )
 $ErrorActionPreference = 'Stop'
 # Builds self-contained publishes, then an x64 MSI with WiX v4/v5, and
