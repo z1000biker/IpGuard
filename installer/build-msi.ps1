@@ -74,8 +74,14 @@ function Get-MsiRows([string]$Sql, [int]$Columns) {
     return , $rows
 }
 try {
-    $template = $installer.SummaryInformation($database, 0).Property(7)
-    if ($template -notlike 'x64*') { throw "MSI template '$template' is not x64" }
+    # Every component installing into INSTALLFOLDER must be a 64-bit
+    # component (msidbComponentAttributes64bit = 256), i.e. this really is
+    # an x64 package installing under Program Files, not Program Files (x86).
+    $attributeRows = Get-MsiRows "SELECT Attributes FROM Component WHERE Directory_ = 'INSTALLFOLDER'" 1
+    if ($attributeRows.Count -eq 0) { throw 'MSI has no components installing into INSTALLFOLDER' }
+    foreach ($row in $attributeRows) {
+        if (([int]$row[0] -band 256) -eq 0) { throw "MSI component with Attributes $($row[0]) is not 64-bit" }
+    }
 
     $productVersion = (Get-MsiRows "SELECT Value FROM Property WHERE Property = 'ProductVersion'" 1)[0][0]
     if ($productVersion -ne $Version) { throw "MSI ProductVersion $productVersion does not match $Version" }
@@ -95,7 +101,7 @@ try {
     if ($services -notcontains 'IpGuard') { throw 'MSI has no IpGuard ServiceInstall row' }
     $shortcutRows = Get-MsiRows 'SELECT Name FROM Shortcut' 1
     if ($shortcutRows.Count -lt 3) { throw "MSI has only $($shortcutRows.Count) shortcuts, expected desktop + Start Menu" }
-    Write-Host "MSI verified: x64, ProductVersion $productVersion, $($files.Count) files, client and service executables present exactly once."
+    Write-Host "MSI verified: 64-bit components, ProductVersion $productVersion, $($files.Count) files, client and service executables present exactly once."
 }
 finally {
     [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($database)
